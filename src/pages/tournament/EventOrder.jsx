@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../apiClient";
 
-const POLL_INTERVAL_MS = 3000;
+const POLL_INTERVAL_MS = 2000;
 
 const CARD_STYLE = {
     background: "rgba(255,255,255,0.82)",
@@ -166,23 +166,42 @@ export default function EventOrder() {
 
     useEffect(() => {
         let cancelled = false;
+        let inFlight = false;
+        let timer = null;
 
+        // Chained setTimeout (not setInterval) so the next poll is only scheduled after the
+        // current one finishes — each request re-downloads the Google Sheets server-side and
+        // can take longer than the interval, so requests must never overlap.
         async function load() {
+            if (cancelled || inFlight) return;
+            clearTimeout(timer);
+            // Don't poll while the tab is in the background; visibilitychange resumes it.
+            if (document.hidden) return;
+            inFlight = true;
             try {
                 const result = await api.get("/live-scoring");
                 if (cancelled) return;
                 setData(result);
+                setError("");
                 setLastUpdated(new Date());
             } catch (err) {
                 if (!cancelled) setError(err.message);
+            } finally {
+                inFlight = false;
+                if (!cancelled) timer = setTimeout(load, POLL_INTERVAL_MS);
             }
         }
 
+        function onVisibilityChange() {
+            if (!document.hidden) load();
+        }
+
         load();
-        const interval = setInterval(load, POLL_INTERVAL_MS);
+        document.addEventListener("visibilitychange", onVisibilityChange);
         return () => {
             cancelled = true;
-            clearInterval(interval);
+            clearTimeout(timer);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
         };
     }, []);
 
@@ -237,7 +256,7 @@ export default function EventOrder() {
                     {!data.configured || noRingsConfigured ? (
                         <div style={{ ...CARD_STYLE, padding: "1.5rem 1.25rem" }}>
                             <p className="text-center text-sm text-gray-600">
-                                Live scoring not available.
+                                Loading...
                             </p>
                         </div>
                     ) : error ? (
@@ -255,7 +274,7 @@ export default function EventOrder() {
 
                     {lastUpdated && (
                         <p className="text-center text-xs text-white/80 mt-4">
-                            Last updated {lastUpdated.toLocaleTimeString()} (refreshes automatically every 10 seconds.)
+                            Last updated {lastUpdated.toLocaleTimeString()} (refreshes automatically every {POLL_INTERVAL_MS / 1000} seconds.)
                         </p>
                     )}
                 </div>
