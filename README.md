@@ -30,7 +30,7 @@ aws s3 sync dist/ s3://tw-sitebucket-rvnfa8a62rdc --delete --region us-east-1
 
 =======
 ~~To start backend PostgreSQL stuff: npx supabase start~~
-I used PostgreSQL via supabase during local dev, all that has been migrated to AWS Cloud.
+all database stuff has been migrated to AWS Cloud.
 >>>>>>> a8126f8bdba37c57ea90a0c58b40ca8037b7bf07
 
 # React + Vite
