@@ -397,6 +397,16 @@ Resources:
           - ErrorCode: 404
             ResponseCode: 200
             ResponsePagePath: /index.html
+          # Don't cache server errors (CloudFront's default is 10s), so one failed
+          # live-scoring run isn't served to every viewer.
+          - ErrorCode: 500
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 502
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 503
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 504
+            ErrorCachingMinTTL: 0
         Origins:
           - Id: SiteOrigin
             DomainName: !GetAtt SiteBucket.RegionalDomainName
@@ -414,6 +424,16 @@ Resources:
           ViewerProtocolPolicy: redirect-to-https
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
         CacheBehaviors:
+          # Must come before /api/* (CloudFront uses the first match). Public live scores are
+          # the same for every viewer; CachingOptimized honors the route's s-maxage=2, and its
+          # cache key ignores cookies/query strings. All other /api/* routes stay uncached.
+          - PathPattern: /api/live-scoring
+            TargetOriginId: ApiOrigin
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AWS managed: AllViewerExceptHostHeader
           - PathPattern: /api/*
             TargetOriginId: ApiOrigin
             ViewerProtocolPolicy: https-only

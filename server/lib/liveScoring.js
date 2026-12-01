@@ -148,7 +148,10 @@ async function refreshRingScores(ring, sheetUrl, columns, blocks) {
     }
   }
 
-  if (foundAny) {
+  // Only write when something actually changed — this runs on every live-scoring poll.
+  // Key order is preserved from `persisted`, so a stringify comparison can only produce a
+  // harmless extra write, never a missed one.
+  if (foundAny && JSON.stringify(merged) !== JSON.stringify(persisted)) {
     await doc.send(
       new PutCommand({
         TableName: TABLES.eventOrder,
